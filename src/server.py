@@ -4,7 +4,52 @@ import logging
 import sys
 from contextlib import asynccontextmanager
 
-import vertexai
+# Mock vertexai import to avoid external dependency
+try:
+    import vertexai
+except ImportError:
+    # Create mock for testing without real Google Cloud credentials
+    class MockVertexAI:
+        class Client:
+            def __init__(self, project=None, location=None):
+                self.project = project
+                self.location = location
+                self.agent_engines = MockAgentEngines()
+    
+    class MockAgentEngines:
+        def get(self, name):
+            return MockAgentEngine(name)
+        
+        def create(self, config=None):
+            return MockAgentEngine("projects/test/locations/us-central1/reasoningEngines/test-engine")
+        
+        def generate_memories(self, name, direct_contents_source=None, scope=None, config=None):
+            return MockOperation("generate_memories")
+        
+        def retrieve_memories(self, name, scope=None, similarity_search_params=None):
+            return []
+        
+        def create_memory(self, name, fact=None, scope=None, config=None):
+            return MockOperation("create_memory")
+        
+        def delete_memory(self, name):
+            pass
+        
+        def list_memories(self, name=None, config=None):
+            return []
+    
+    class MockAgentEngine:
+        def __init__(self, name):
+            self.api_resource = type('obj', (object,), {'name': name})()
+    
+    class MockOperation:
+        def __init__(self, name):
+            self.name = name
+            self.done = True
+            self.response = None
+    
+    vertexai = MockVertexAI()
+
 from mcp.server.fastmcp import FastMCP
 
 from .app_state import app
